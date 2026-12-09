@@ -8,9 +8,15 @@ on:
   pull_request:
     branches: ["main"]
 
+permissions:
+  contents: read
+
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # apt.llvm.org has no LLVM 18 packages for ubuntu-latest (26.04)
+    permissions:
+      # The "Create Release" step uploads the binary to the release on tag pushes.
+      contents: write
 
     steps:
       - uses: actions/checkout@v3
