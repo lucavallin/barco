@@ -73,7 +73,7 @@ $(LIB_LOG_NAME).o: dir $(LIB_LOG_SRC)
 
 # Run CUnit tests
 test: dir
-	@$(CC) $(CFLAGS) -lcunit -o $(BIN_DIR)/$(BARCO)_test $(TESTS_DIR)/$(BARCO)_test.c
+	@$(CC) $(CFLAGS) -o $(BIN_DIR)/$(BARCO)_test $(TESTS_DIR)/$(BARCO)_test.c $(SRC_DIR)/sec.c $(LIB_LOG_SRC) -lcunit $(LFLAGS)
 	@$(BIN_DIR)/$(BARCO)_test
 
 # Run linter on source directories

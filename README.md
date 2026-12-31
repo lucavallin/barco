@@ -131,7 +131,7 @@ The project is structured as follows:
 
 ## Testing and documentation
 
-At the moment, the project does not contain any automated tests or tools to document the code.
+The seccomp filter is covered by automated tests (`make test`). The rest of the project does not have automated tests yet, nor tools to document the code.
 In the future, suitable tools for automated testing and documentation might be added.
 
 ## Limitations

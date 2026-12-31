@@ -1,10 +1,12 @@
 #include "sec.h"
 #include "log.h"
 #include <asm-generic/ioctls.h>
+#include <errno.h>
 #include <linux/capability.h>
 #include <linux/prctl.h>
 #include <linux/sched.h>
 #include <seccomp.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <sys/capability.h>
 #include <sys/prctl.h>
@@ -126,6 +128,14 @@ int sec_set_seccomp(void) {
                        SCMP_A2(SCMP_CMP_MASKED_EQ, S_ISUID, S_ISUID)) ||
       seccomp_rule_add(ctx, SEC_SCMP_FAIL, SCMP_SYS(fchmodat), 1,
                        SCMP_A2(SCMP_CMP_MASKED_EQ, S_ISGID, S_ISGID)) ||
+#ifdef __NR_fchmodat2
+      // Linux 6.6+. The raw number is used because libseccomp may not know the
+      // syscall yet.
+      seccomp_rule_add(ctx, SEC_SCMP_FAIL, __NR_fchmodat2, 1,
+                       SCMP_A2(SCMP_CMP_MASKED_EQ, S_ISUID, S_ISUID)) ||
+      seccomp_rule_add(ctx, SEC_SCMP_FAIL, __NR_fchmodat2, 1,
+                       SCMP_A2(SCMP_CMP_MASKED_EQ, S_ISGID, S_ISGID)) ||
+#endif
 
       // Calls that allow contained processes to start new user namespaces
       // and possibly allow processes to gain new capabilities.
@@ -135,10 +145,15 @@ int sec_set_seccomp(void) {
       seccomp_rule_add(
           ctx, SEC_SCMP_FAIL, SCMP_SYS(clone), 1,
           SCMP_A0(SCMP_CMP_MASKED_EQ, CLONE_NEWUSER, CLONE_NEWUSER)) ||
+      // clone3 takes its flags in a struct, which seccomp cannot inspect, so it
+      // is blocked entirely. ENOSYS makes libc fall back to clone.
+      seccomp_rule_add(ctx, SCMP_ACT_ERRNO(ENOSYS), SCMP_SYS(clone3), 0) ||
 
-      // Allows contained processes to write to the controlling terminal
+      // Allows contained processes to write to the controlling terminal.
+      // TIOCSTI is a request number and not a flag, so it is compared in full.
+      // The kernel ignores the upper 32 bits of the argument.
       seccomp_rule_add(ctx, SEC_SCMP_FAIL, SCMP_SYS(ioctl), 1,
-                       SCMP_A1(SCMP_CMP_MASKED_EQ, TIOCSTI, TIOCSTI)) ||
+                       SCMP_A1(SCMP_CMP_MASKED_EQ, UINT32_MAX, TIOCSTI)) ||
 
       // The kernel keyring system is not namespaced
       seccomp_rule_add(ctx, SEC_SCMP_FAIL, SCMP_SYS(keyctl), 0) ||
@@ -154,6 +169,10 @@ int sec_set_seccomp(void) {
       seccomp_rule_add(ctx, SEC_SCMP_FAIL, SCMP_SYS(migrate_pages), 0) ||
       seccomp_rule_add(ctx, SEC_SCMP_FAIL, SCMP_SYS(move_pages), 0) ||
       seccomp_rule_add(ctx, SEC_SCMP_FAIL, SCMP_SYS(set_mempolicy), 0) ||
+#ifdef __NR_set_mempolicy_home_node
+      // Linux 5.17+
+      seccomp_rule_add(ctx, SEC_SCMP_FAIL, __NR_set_mempolicy_home_node, 0) ||
+#endif
 
       // Alows userspace to handle page faults It can be used to pause execution
       // in the kernel by triggering page faults in system calls, a mechanism
